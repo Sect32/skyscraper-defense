@@ -12,8 +12,14 @@ function mkText(scene, x, y, str, size, color, ox = 0, oy = 0.5, bold = true) {
 class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
+  preload() {   // Kenney robot pack + particle pack (CC0)
+    ROBOT_FILES.forEach(f => this.load.image('k_' + f, `assets/robots/robot_${f}.png`));
+    FX_FILES.forEach(f => this.load.image('k_' + f, `assets/fx/${f}.png`));
+  }
+
   create() {
     makeAllTextures(this);
+    makeRobotTextures(this);
     const CH = 400;
     for (let y = 0; y < WORLD_H; y += CH) {
       const h = Math.min(CH, WORLD_H - y);
@@ -47,6 +53,16 @@ class GameScene extends Phaser.Scene {
       scale: 1 / RES, alpha: { start: 0.9, end: 0.2 }, emitting: false,
     }).setDepth(6);
     this.flashes = [];
+    this.smoke = this.add.particles(0, 0, 'k_smoke_07', {
+      lifespan: { min: 600, max: 1000 }, speed: { min: 8, max: 40 }, angle: { min: 200, max: 340 },
+      scale: { start: 0.07, end: 0.2 }, alpha: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 },
+      gravityY: -25, tint: 0x8a8fa8, emitting: false,
+    }).setDepth(6);
+
+    // street life: traffic + people
+    this.cars = []; this.people = []; this.carTimer = 0.5; this.personTimer = 1;
+    this.peopleG = this.add.graphics().setDepth(1.2);
+    this.sirenG = this.add.graphics().setDepth(2.7);
 
     // camera
     const cam = this.cameras.main;
@@ -143,11 +159,23 @@ class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: y - 28, alpha: 0, duration: 1000, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
   burst(x, y, color, n) {
-    if (!this.emitters[color]) this.emitters[color] = this.add.particles(0, 0, 'spark', {
+    if (!this.emitters[color]) this.emitters[color] = this.add.particles(0, 0, 'k_star_04', {
       lifespan: { min: 250, max: 650 }, speed: { min: 40, max: 170 }, angle: { min: 0, max: 360 },
-      scale: { start: 0.55, end: 0 }, gravityY: 260, tint: color, blendMode: 'ADD', emitting: false,
+      scale: { start: 0.14, end: 0 }, rotate: { min: 0, max: 360 }, gravityY: 260, tint: color, blendMode: 'ADD', emitting: false,
     }).setDepth(7);
     this.emitters[color].explode(n, x, y);
+  }
+  flash(x, y, key, tint, s0, s1, dur, add = true) {
+    const im = this.add.image(x, y, key).setTint(tint).setScale(s0).setDepth(7).setRotation(Math.random() * 6.28);
+    if (add) im.setBlendMode('ADD');
+    this.tweens.add({ targets: im, scale: s1, alpha: 0, duration: dur, ease: 'Cubic.easeOut', onComplete: () => im.destroy() });
+  }
+  explode(x, y, color, big) {
+    this.flash(x, y, 'k_fire_01', 0xffb050, big ? 0.4 : 0.14, big ? 1.1 : 0.34, big ? 600 : 320);
+    this.flash(x, y, 'k_circle_05', 0xffe0a0, big ? 0.5 : 0.18, big ? 1.4 : 0.4, 250);
+    this.smoke.explode(big ? 16 : 4, x, y);
+    this.burst(x, y, color, big ? 40 : 9);
+    if (big) this.flash(x, y, 'k_circle_02', 0xffffff, 0.2, 2.2, 700);
   }
   ui() { const u = this.scene.get('UI'); return u && u.bannerT ? u : { banner() {} }; }
 
@@ -177,16 +205,16 @@ class GameScene extends Phaser.Scene {
     const evs = G.events; G.events = [];
     evs.forEach(ev => {
       switch (ev.type) {
-        case 'place': { const c = towerCenter(ev.slot); this.burst(c.x, c.y, 0xffffff, 12); Sound.play('place'); break; }
+        case 'place': { const c = towerCenter(ev.slot); this.burst(c.x, c.y, 0xffffff, 12); this.flash(c.x, c.y, 'k_circle_02', 0x7dff9b, 0.05, 0.4, 400); Sound.play('place'); break; }
         case 'upgrade': { const c = towerCenter(ev.slot); this.burst(c.x, c.y, 0xffd84a, 18); this.toast(c.x, c.y - 30, `Tier ${ev.slot.tower.tier}!`, '#ffd84a'); Sound.play('power'); break; }
         case 'sell': { const c = towerCenter(ev.slot); this.toast(c.x, c.y - 20, `+${ev.value}`, '#ffd84a'); Sound.play('coin'); break; }
         case 'shoot': Sound.play('shoot', 70); break;
-        case 'zap': Sound.play('zap', 90); break;
-        case 'laser': Sound.play('laser', 110); break;
-        case 'hit': this.burst(ev.c.x, ev.c.y, 0xffe680, 2); break;
+        case 'zap': Sound.play('zap', 90); ev.pts.forEach(p => this.flash(p.x, p.y, 'k_spark_02', 0xc58bff, 0.12, 0.2, 200)); break;
+        case 'laser': Sound.play('laser', 110); this.flash(ev.c.x, ev.c.y, 'k_light_01', 0xff5a6e, 0.08, 0.22, 220); break;
+        case 'hit': this.flash(ev.c.x, ev.c.y, 'k_star_04', 0xffe680, 0.1, 0.16, 120); break;
         case 'kill': {
           const big = ev.e.type === 'boss';
-          this.burst(ev.c.x, ev.c.y, ev.e.color, big ? 60 : 12);
+          this.explode(ev.c.x, ev.c.y, ev.e.color, big);
           this.toast(ev.c.x, ev.c.y - 16, `+${ev.e.reward}`, '#ffd84a', 12);
           Sound.play(big ? 'bigboom' : 'boom', 45);
           if (big) this.cameras.main.shake(400, 0.01);
@@ -198,18 +226,18 @@ class GameScene extends Phaser.Scene {
           this.toast(GOAL_X + 26, floorLine(ev.floor) - 60, `-${ev.e.dmg} ♥`, '#ff5a6e', 15);
           Sound.play('hurt', 120);
           break;
-        case 'levelUp': this.ui().banner(ev.msg, '#7dff9b'); Sound.play('power'); break;
+        case 'levelUp': this.ui().banner(ev.msg, '#7dff9b'); Sound.play('level', 0); break;
         case 'waveStart':
           this.ui().banner(ev.floor > 1 ? `Wave ${ev.wave}! Floors below are under attack too` : `Wave ${ev.wave}! Robots incoming`, '#ff8a8a');
           Sound.play('click'); break;
         case 'waveCleared': {
-          this.ui().banner(`Wave cleared! +${ev.bonus} credits, new area open`, '#7dff9b'); Sound.play('power');
+          this.ui().banner(`Wave cleared! +${ev.bonus} credits, new area open`, '#7dff9b'); Sound.play('wave', 0);
           const L = this.secLocks[ev.section - 1];
           if (L) { this.tweens.add({ targets: [L.img, L.label], alpha: 0, duration: 600 }); }
           break;
         }
         case 'floorCleared':
-          this.ui().banner('FLOOR SECURED! Stairs are open ▲', '#ffd84a'); Sound.play('power');
+          this.ui().banner('FLOOR SECURED! Stairs are open ▲', '#ffd84a'); Sound.play('floor', 0);
           this.gateAnim = true;
           this.tweens.add({ targets: this.gate, y: this.gate.y - 100, alpha: 0, duration: 900, ease: 'Cubic.easeIn', onComplete: () => { this.gateAnim = false; this.gate.setVisible(false).setAlpha(1); } });
           break;
@@ -223,8 +251,8 @@ class GameScene extends Phaser.Scene {
           break;
         }
         case 'floorStart': this.lockKey = 'force'; this.focusFloor(ev.floor, 0); break;
-        case 'gameover': Sound.play('hurt', 0); break;
-        case 'win': Sound.play('power', 0); break;
+        case 'gameover': Sound.play('gameover', 0); break;
+        case 'win': Sound.play('win', 0); break;
       }
     });
   }
@@ -238,7 +266,10 @@ class GameScene extends Phaser.Scene {
       if (!ts) {
         const img = (x, y, k, ox, oy) => this.add.image(x, y, k).setOrigin(ox, oy).setScale(1 / RES).setDepth(4);
         const parts = [];
-        if (t.type === 'guard') { parts.push(img(s.x, fl, 'guard', 0.5, 1), img(s.x + 1, fl - 31, 'gun', 0.15, 0.5)); }
+        if (t.type === 'guard') {
+          parts.push(img(s.x, fl, 'guard', 0.5, 1), img(s.x + 1, fl - 31, 'gun', 0.15, 0.5));
+          parts.push(this.add.image(s.x, fl - 31, 'k_muzzle_02').setOrigin(0.5, 0.85).setScale(0.12).setTint(0xffe080).setBlendMode('ADD').setDepth(5).setVisible(false));
+        }
         if (t.type === 'tesla') {
           parts.push(img(s.x, fl, 'tesla', 0.5, 1));
           const orb = img(s.x, fl - 56, 'orb', 0.5, 0.5).setBlendMode('ADD');
@@ -255,10 +286,16 @@ class GameScene extends Phaser.Scene {
         ts.tier = t.tier;
         ts.stars.setText('★'.repeat(t.tier - 1));
         const sc = (1 + 0.08 * (t.tier - 1)) / RES;
-        ts.parts.forEach(o => { if (o !== ts.stars && o.texture.key !== 'orb') o.setScale(sc); });
-        if (t.tier === 3) ts.parts.forEach(o => { if (o !== ts.stars && o.texture.key !== 'orb') o.setTint(0xfff0b0); });
+        const own = o => o !== ts.stars && o.texture.key !== 'orb' && !o.texture.key.startsWith('k_');
+        ts.parts.forEach(o => { if (own(o)) o.setScale(sc); });
+        if (t.tier === 3) ts.parts.forEach(o => { if (own(o)) o.setTint(0xfff0b0); });
       }
-      if (t.type === 'guard') { const gun = ts.parts[1]; gun.setRotation(t.aim); gun.setFlipY(Math.cos(t.aim) < 0); }
+      if (t.type === 'guard') {
+        const gun = ts.parts[1], mz = ts.parts[2];
+        gun.setRotation(t.aim); gun.setFlipY(Math.cos(t.aim) < 0);
+        mz.setVisible(t.flash > 0.05).setRotation(t.aim + Math.PI / 2)
+          .setPosition(s.x + 1 + Math.cos(t.aim) * 21, fl - 31 + Math.sin(t.aim) * 21);
+      }
       if (t.type === 'laser') ts.parts[1].setRotation(t.aim);
     });
   }
@@ -269,12 +306,14 @@ class GameScene extends Phaser.Scene {
       alive.add(e.id);
       let sp = this.enemySprites.get(e.id);
       if (!sp) {
-        sp = this.add.image(e.x, 0, 'bot_' + e.type).setOrigin(0.5, e.air ? 0.5 : 1).setScale(1 / RES).setDepth(5);
+        sp = this.add.image(e.x, 0, `bot_${e.type}_0`).setOrigin(0.5, e.air ? 0.5 : 1).setScale(1 / RES).setDepth(5);
         this.enemySprites.set(e.id, sp);
       }
+      const fr = `bot_${e.type}_${Math.floor(e.wob / 1.6) % 2}`;
+      if (sp.texture.key !== fr) sp.setTexture(fr);
       const y = enemyY(e);
       sp.setPosition(e.x, e.air ? y : y - Math.abs(Math.sin(e.wob)) * 1.5);
-      sp.setRotation(e.air ? Math.sin(e.wob * 0.7) * 0.06 : Math.sin(e.wob) * 0.07);
+      sp.setRotation(e.air ? Math.sin(e.wob * 0.7) * 0.06 : Math.sin(e.wob) * 0.03);
       if (e.hit > 0) sp.setTintFill(0xffffff);
       else if (e.slow > 0) sp.setTint(0x9fe8ff);
       else sp.clearTint();
@@ -329,12 +368,6 @@ class GameScene extends Phaser.Scene {
       g.lineStyle(2.5, 0xffd84a, 1); g.strokeCircle(c.x, c.y, 22);
     }
 
-    // muzzle flashes
-    G.slots.forEach(s => {
-      const t = s.tower; if (!t || t.flash <= 0 || t.type !== 'guard' || !visible(s.floor)) return;
-      const c = { x: s.x + 1 + Math.cos(t.aim) * 22, y: floorLine(s.floor) - 31 + Math.sin(t.aim) * 22 };
-      g.fillStyle(0xfff39a, 0.9); g.fillCircle(c.x, c.y, 4); g.fillStyle(0xffffff, 1); g.fillCircle(c.x, c.y, 2);
-    });
     // bullets
     G.shots.forEach(b => { g.fillStyle(0xffe680, 1); g.fillCircle(b.x, b.y, 2.2); });
     // lightning + lasers
@@ -372,6 +405,79 @@ class GameScene extends Phaser.Scene {
     this.syncTowers();
     this.syncEnemies();
     this.drawFx(dt);
+    this.updateStreet(Math.min(0.05, delta / 1000));
+  }
+
+  // ---------------- street life: cars racing by, people running scared ----------------
+  updateStreet(dt) {
+    const panic = G.state === 'wave' || G.state === 'gameover';
+    this.carTimer -= dt;
+    if (this.carTimer <= 0 && this.cars.length < 8) {
+      this.carTimer = panic ? 0.5 + Math.random() * 1.1 : 1.4 + Math.random() * 2.4;
+      const lane = Math.random() < 0.5 ? 0 : 1, dir = lane === 0 ? -1 : 1;
+      const kind = panic && Math.random() < 0.35 ? 2 : Math.floor(Math.random() * CARS.length);
+      const y = lane === 0 ? GROUND + 60 : GROUND + 118;
+      const sp = this.add.image(dir > 0 ? -60 : GW + 60, y, 'car' + kind).setOrigin(0.5, 1)
+        .setScale((lane === 0 ? 1.05 : 1.25) / RES).setFlipX(dir < 0).setDepth(lane === 0 ? 1.5 : 2.5);
+      this.cars.push({ sp, dir, y, police: CARS[kind][2] === 'police', speed: (panic ? 300 : 170) + Math.random() * 170, t: 0 });
+    }
+    this.cars.forEach(c => {
+      c.t += dt; c.sp.x += c.dir * c.speed * dt; c.sp.y = c.y - Math.abs(Math.sin(c.t * 22)) * 0.8;
+      if (c.sp.x < -90 || c.sp.x > GW + 90) { c.sp.destroy(); c.dead = true; }
+    });
+    this.cars = this.cars.filter(c => !c.dead);
+
+    this.personTimer -= dt;
+    if (this.personTimer <= 0 && this.people.length < 14) {
+      this.personTimer = panic ? 0.3 + Math.random() * 0.7 : 2 + Math.random() * 3;
+      const shirts = [0xe85d5d, 0x4a9fe8, 0xffcc33, 0x6fcf7a, 0xb07ae8, 0xff9a3d, 0xf3f3f7];
+      const skins = [0xf2c79c, 0xd9a273, 0x9c6b43, 0x6b4529, 0xffe0c2];
+      let x, dir;
+      if (panic) { x = 110 + Math.random() * 320; dir = x < GW / 2 ? -1 : 1; }   // burst out of the building
+      else { dir = Math.random() < 0.5 ? -1 : 1; x = dir > 0 ? -10 : GW + 10; }
+      this.people.push({
+        x, dir, panic, t: Math.random() * 3,
+        speed: panic ? 75 + Math.random() * 45 : 20 + Math.random() * 12,
+        shirt: shirts[Math.floor(Math.random() * shirts.length)], skin: skins[Math.floor(Math.random() * skins.length)],
+        shout: panic && Math.random() < 0.45, hair: Math.random() < 0.5 ? 0x2a1f1a : 0x7a4a2a,
+      });
+    }
+    this.people.forEach(p => { p.t += dt; p.x += p.dir * p.speed * dt; if (p.x < -20 || p.x > GW + 20) p.dead = true; });
+    this.people = this.people.filter(p => !p.dead);
+
+    // draw only when the street is on screen
+    const g = this.peopleG, sg = this.sirenG; g.clear(); sg.clear();
+    const wv = this.cameras.main.worldView;
+    if (wv.bottom < GROUND - 40) return;
+    const K = 1.55;   // people size
+    this.people.forEach(p => {
+      const y = GROUND + 12, ph = p.t * (p.panic ? 18 : 8), sw = Math.sin(ph);
+      const bob = (p.panic ? Math.abs(sw) * 1.5 : 0) * K, x = p.x, lean = (p.panic ? p.dir * 2 : 0) * K;
+      g.lineStyle(2.6, 0x2a2e40, 1);
+      g.lineBetween(x, y - 8 * K - bob, x + sw * 4.5 * K, y); g.lineBetween(x, y - 8 * K - bob, x - sw * 4.5 * K, y);
+      g.fillStyle(p.shirt, 1); g.fillRoundedRect(x - 3 * K + lean * 0.5, y - 17 * K - bob, 6 * K, 10 * K, 3);
+      g.lineStyle(2.4, p.skin, 1);
+      const sx = x + lean * 0.5, sy = y - 15 * K - bob;
+      if (p.panic) {   // arms flailing in the air
+        g.lineBetween(sx, sy, x - 5 * K + lean, sy - 8 * K + Math.sin(ph * 1.3) * 2.5 * K);
+        g.lineBetween(sx, sy, x + 5 * K + lean, sy - 8 * K - Math.sin(ph * 1.3) * 2.5 * K);
+      } else {
+        g.lineBetween(sx, sy, x + sw * 3 * K, sy + 6 * K); g.lineBetween(sx, sy, x - sw * 3 * K, sy + 6 * K);
+      }
+      const hy = y - 20.5 * K - bob;
+      g.fillStyle(p.skin, 1); g.fillCircle(x + lean, hy, 3.2 * K);
+      g.fillStyle(p.hair, 1); g.fillRect(x + lean - 3.2 * K, hy - 3.6 * K, 6.4 * K, 2.2 * K);
+      if (p.panic) { g.fillStyle(0x1a1a2e, 1); g.fillCircle(x + lean + p.dir * 1.6 * K, hy + 1 * K, 1.1 * K); }   // open mouth
+      if (p.shout && Math.sin(p.t * 6) > -0.3) {   // "!" over their heads
+        g.fillStyle(0xffffff, 0.95); g.fillRect(x + lean - 1.2, hy - 14 * K, 2.4, 6 * K); g.fillRect(x + lean - 1.2, hy - 6.5 * K, 2.4, 2.4);
+      }
+    });
+    this.cars.forEach(c => {
+      if (!c.police) return;
+      const on = Math.floor(c.t * 8) % 2, cx = c.sp.x, cy = c.sp.y - 29 * c.sp.scaleY * RES;
+      sg.fillStyle(on ? 0xff3b4e : 0x3b7bff, 0.25); sg.fillCircle(cx + (on ? -4 : 4), cy, 12);
+      sg.fillStyle(on ? 0xff3b4e : 0x3b7bff, 0.9); sg.fillCircle(cx + (on ? -4 : 4), cy, 2.5);
+    });
   }
 }
 

@@ -272,12 +272,12 @@ function tick(dt) {
       }
       G.bolts.push({ kind: 'zap', pts: [{ x: c.x, y: c.y - 30 }].concat(hit.map(enemyCenter)), life: 0.14 });
       hit.forEach(e => damage(e, def.dmg * tdm));
-      emit('zap', { slot: s });
+      emit('zap', { slot: s, pts: hit.map(enemyCenter) });
     } else if (t.type === 'laser') {
       const o = { x: c.x + Math.cos(t.aim) * 20, y: c.y + Math.sin(t.aim) * 20 };
       G.bolts.push({ kind: 'beam', pts: [o, tc], life: 0.15 });
       damage(target, def.dmg * tdm);
-      emit('laser', { slot: s });
+      emit('laser', { slot: s, c: tc });
     }
   });
 

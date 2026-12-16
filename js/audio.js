@@ -13,7 +13,20 @@ const Sound = {
     this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.5; this.musicGain.connect(this.master);
     try { this.load(); } catch (e) { console.warn('sfx', e); }
     try { const s = JSON.parse(localStorage.getItem('skyscraper-audio')); if (s) { this.musicOn = s.music; this.sfxOn = s.sfx; } } catch (e) {}
+    try { this.loadKenney(); } catch (e) { console.warn('kenney audio', e); }
     if (this.musicOn) this.startMusic();
+  },
+
+  // Kenney Sci-fi Sounds + Music Jingles (CC0). They replace the jsfxr versions once loaded.
+  vol: { shoot: 0.35, zap: 0.4, laser: 0.4, boom: 0.5, bigboom: 0.9, hurt: 0.6, place: 0.35, wave: 0.7, level: 0.7, floor: 0.8, gameover: 0.8, win: 0.8 },
+  loadKenney() {
+    const files = { shoot: 3, zap: 3, laser: 3, boom: 3, hurt: 3, bigboom: 1, place: 1 };
+    const jingles = ['wave', 'level', 'floor', 'gameover', 'win'];
+    const get = (url, name) => fetch(url).then(r => r.arrayBuffer()).then(data => new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad)))
+      .then(buf => { (this.kenney[name] = this.kenney[name] || []).push(buf); }).catch(() => {});
+    this.kenney = {};
+    Object.keys(files).forEach(n => { for (let i = 0; i < files[n]; i++) get(`assets/sfx/${n}${i}.mp3`, n); });
+    jingles.forEach(n => get(`assets/music/${n}.mp3`, n));
   },
 
   load() {
@@ -46,13 +59,19 @@ const Sound = {
 
   play(name, minGap = 60) {
     if (!this.ctx || !this.sfxOn) return;
-    const list = this.buffers[name]; if (!list || !list.length) return;
+    const k = this.kenney && this.kenney[name];
+    const list = k && k.length ? k : this.buffers[name]; if (!list || !list.length) return;
     const now = performance.now();
     if (this.last[name] && now - this.last[name] < minGap) return;
     this.last[name] = now;
     const src = this.ctx.createBufferSource();
     src.buffer = list[Math.floor(Math.random() * list.length)];
-    src.connect(this.sfxGain); src.start();
+    if (k && k.length && this.vol[name]) {
+      const g = this.ctx.createGain(); g.gain.value = this.vol[name];
+      src.connect(g); g.connect(this.sfxGain);
+      if (['wave', 'level', 'floor', 'gameover', 'win'].includes(name)) this.duck();
+    } else src.connect(this.sfxGain);
+    src.start();
   },
 
   save() { try { localStorage.setItem('skyscraper-audio', JSON.stringify({ music: this.musicOn, sfx: this.sfxOn })); } catch (e) {} },
@@ -81,6 +100,11 @@ const Sound = {
         next += stepLen; step++;
       }
     }, 80);
+  },
+  duck() {   // dip the background music while a jingle plays
+    if (!this.musicGain) return;
+    const t = this.ctx.currentTime, g = this.musicGain.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.12, t + 0.05); g.linearRampToValueAtTime(0.5, t + 1.6);
   },
   stopMusic() { clearInterval(this.musicTimer); this.musicTimer = null; },
 };

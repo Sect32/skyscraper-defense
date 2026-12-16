@@ -18,8 +18,10 @@ Built for iPhone in portrait. In Safari, tap Share → **Add to Home Screen** to
 - `js/logic.js` – game rules (waves, towers, robots, leveling)
 - `js/audio.js` – sound effects and music
 - `js/art.js` – all artwork, drawn in code
-- `js/scenes.js` – the screens, camera and touch controls
+- `js/scenes.js` – the screens, camera, touch controls and street life
+- `assets/` – Kenney robots, particle effects, sound effects and jingles
 
 ## Open-source add-ons
 - [Phaser 3](https://phaser.io) (MIT) – game engine
-- [jsfxr](https://github.com/chr15m/jsfxr) (public domain) – retro sound effects
+- [jsfxr](https://github.com/chr15m/jsfxr) (public domain) – retro sound effects for menus and coins
+- [Kenney](https://kenney.nl) (CC0) – Robot Pack, Particle Pack, Sci-fi Sounds and Music Jingles
