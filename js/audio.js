@@ -7,6 +7,8 @@ const Sound = {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // iPhone: let game sound play even when the ring/silent switch is on (iOS 17+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     this.ctx = new AC();
     this.master = this.ctx.createGain(); this.master.gain.value = 0.9; this.master.connect(this.ctx.destination);
     this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.master);
@@ -18,9 +20,9 @@ const Sound = {
   },
 
   // Kenney Sci-fi Sounds + Music Jingles (CC0). They replace the jsfxr versions once loaded.
-  vol: { shoot: 0.35, zap: 0.4, laser: 0.4, boom: 0.5, bigboom: 0.9, hurt: 0.6, place: 0.35, wave: 0.7, level: 0.7, floor: 0.8, gameover: 0.8, win: 0.8 },
+  vol: { rocket: 0.35, rail: 0.6, freeze: 0.7, strike: 0.9, pickup: 0.7, shoot: 0.35, zap: 0.4, laser: 0.4, boom: 0.5, bigboom: 0.9, hurt: 0.6, place: 0.35, wave: 0.7, level: 0.7, floor: 0.8, gameover: 0.8, win: 0.8 },
   loadKenney() {
-    const files = { shoot: 3, zap: 3, laser: 3, boom: 3, hurt: 3, bigboom: 1, place: 1 };
+    const files = { shoot: 3, zap: 3, laser: 3, boom: 3, hurt: 3, bigboom: 1, place: 1, rocket: 2, rail: 1, freeze: 1, strike: 1, pickup: 1 };
     const jingles = ['wave', 'level', 'floor', 'gameover', 'win'];
     const get = (url, name) => fetch(url).then(r => r.arrayBuffer()).then(data => new Promise((ok, bad) => this.ctx.decodeAudioData(data, ok, bad)))
       .then(buf => { (this.kenney[name] = this.kenney[name] || []).push(buf); }).catch(() => {});
@@ -54,6 +56,7 @@ const Sound = {
     make('place', 'blipSelect', p => { p.sound_vol = 0.18; });
     make('power', 'powerUp', p => { p.sound_vol = 0.2; });
     make('hurt', 'hitHurt', p => { p.sound_vol = 0.3; });
+    make('honk', 'blipSelect', p => { p.wave_type = 0; p.p_base_freq = 0.28; p.p_env_attack = 0; p.p_env_sustain = 0.18; p.p_env_decay = 0.1; p.p_freq_ramp = 0; p.p_duty = 0.3; p.sound_vol = 0.1; });
     make('click', 'blipSelect', p => { p.sound_vol = 0.1; p.p_base_freq = 0.7; });
   },
 
@@ -108,3 +111,16 @@ const Sound = {
   },
   stopMusic() { clearInterval(this.musicTimer); this.musicTimer = null; },
 };
+
+// iPhone browsers (Safari, Firefox, Chrome all use WebKit) only start audio from a
+// finished tap (touchend/click), not from touchstart, so unlock it here.
+(function () {
+  const unlock = () => {
+    Sound.init();
+    const c = Sound.ctx; if (!c) return;
+    if (c.state !== 'running') c.resume();
+    try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+    if (c.state === 'running') ['touchend', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, unlock, true));
+  };
+  ['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
+})();
