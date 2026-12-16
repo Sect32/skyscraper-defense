@@ -1,0 +1,86 @@
+// ===================== SOUND (jsfxr effects + a tiny chiptune loop) =====================
+const Sound = {
+  ctx: null, master: null, sfxGain: null, musicGain: null, buffers: {}, last: {},
+  musicOn: true, sfxOn: true, musicTimer: null,
+
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = 0.9; this.master.connect(this.ctx.destination);
+    this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.master);
+    this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.5; this.musicGain.connect(this.master);
+    try { this.load(); } catch (e) { console.warn('sfx', e); }
+    try { const s = JSON.parse(localStorage.getItem('skyscraper-audio')); if (s) { this.musicOn = s.music; this.sfxOn = s.sfx; } } catch (e) {}
+    if (this.musicOn) this.startMusic();
+  },
+
+  load() {
+    const S = window.jsfxr && window.jsfxr.sfxr;
+    if (!S) return;
+    const make = (name, preset, tweak) => {
+      const list = [];
+      for (let i = 0; i < 3; i++) {
+        const p = S.generate(preset, { sound_vol: 0.25 });
+        if (tweak) tweak(p);
+        p.p_freq_limit = Math.min(p.p_freq_limit || 0, p.p_base_freq * 0.5);
+        try {
+          const src = S.toWebAudio(p, this.ctx);
+          if (src && src.buffer && src.buffer.length > 0) list.push(src.buffer);
+        } catch (e) { /* skip a dud variant */ }
+      }
+      this.buffers[name] = list;
+    };
+    make('shoot', 'laserShoot', p => { p.p_env_decay = 0.08; p.p_base_freq = 0.55 + Math.random() * 0.1; p.sound_vol = 0.09; });
+    make('zap', 'laserShoot', p => { p.wave_type = 1; p.p_base_freq = 0.3; p.p_freq_ramp = -0.1; p.p_env_decay = 0.18; p.p_vib_strength = 0.5; p.p_vib_speed = 0.6; p.sound_vol = 0.12; });
+    make('laser', 'laserShoot', p => { p.wave_type = 2; p.p_env_sustain = 0.12; p.sound_vol = 0.12; });
+    make('boom', 'explosion', p => { p.sound_vol = 0.14; p.p_env_decay = 0.2; });
+    make('bigboom', 'explosion', p => { p.sound_vol = 0.3; p.p_env_decay = 0.5; p.p_base_freq = 0.1; });
+    make('coin', 'pickupCoin', p => { p.sound_vol = 0.08; });
+    make('place', 'blipSelect', p => { p.sound_vol = 0.18; });
+    make('power', 'powerUp', p => { p.sound_vol = 0.2; });
+    make('hurt', 'hitHurt', p => { p.sound_vol = 0.3; });
+    make('click', 'blipSelect', p => { p.sound_vol = 0.1; p.p_base_freq = 0.7; });
+  },
+
+  play(name, minGap = 60) {
+    if (!this.ctx || !this.sfxOn) return;
+    const list = this.buffers[name]; if (!list || !list.length) return;
+    const now = performance.now();
+    if (this.last[name] && now - this.last[name] < minGap) return;
+    this.last[name] = now;
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.connect(this.sfxGain); src.start();
+  },
+
+  save() { try { localStorage.setItem('skyscraper-audio', JSON.stringify({ music: this.musicOn, sfx: this.sfxOn })); } catch (e) {} },
+  toggleMusic() { this.musicOn = !this.musicOn; this.musicOn ? this.startMusic() : this.stopMusic(); this.save(); },
+  toggleSfx() { this.sfxOn = !this.sfxOn; this.save(); },
+
+  // ---- music: A minor groove, bass + arpeggio, scheduled ahead of time ----
+  startMusic() {
+    if (!this.ctx || this.musicTimer) return;
+    const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+    const stepLen = 60 / 112 / 2; // eighth notes at 112 bpm
+    let step = 0, next = this.ctx.currentTime + 0.1;
+    const note = (midi, t, len, type, vol) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(this.musicGain); o.start(t); o.stop(t + len + 0.05);
+    };
+    this.musicTimer = setInterval(() => {
+      while (next < this.ctx.currentTime + 0.25) {
+        const bar = Math.floor(step / 8) % 4, s = step % 8, ch = chords[bar];
+        if (s % 2 === 0) note(ch[0] - 24, next, stepLen * 1.8, 'triangle', 0.16);
+        const arp = [0, 1, 2, 1, 0, 2, 1, 2][s];
+        note(ch[arp] + 12, next, stepLen * 0.9, 'square', 0.025);
+        if (s === 4) note(ch[2] + 12, next, stepLen * 3, 'sine', 0.03);
+        next += stepLen; step++;
+      }
+    }, 80);
+  },
+  stopMusic() { clearInterval(this.musicTimer); this.musicTimer = null; },
+};
