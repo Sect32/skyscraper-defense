@@ -3,6 +3,7 @@ const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, 
 const VIEW_TOP = 80, VIEW_BOT = 820;  // the building view sits between the HUD and the control panel
 const MODAL = ['title', 'gameover', 'win'];
 const BOT_COLOR = { scuttler: 0x6fbf3a, runner: 0xffc61a, drone: 0x4aa3e8, brute: 0xe0552a, boss: 0xc8203e };
+const BLENDER_BOTS = { scuttler: 4 };   // robot type -> number of rendered walk frames in assets/bots3d
 const LANE_A = GROUND + 72, LANE_B = GROUND + 138, WALK_Y = GROUND + 172;
 
 function mkText(scene, x, y, str, size, color, ox = 0, oy = 0.5, bold = true) {
@@ -15,7 +16,15 @@ const faceSign = f => (baseRight(f) ? -1 : 1);   // defenses face away from your
 class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
-  preload() { FX_FILES.forEach(f => this.load.image('k_' + f, `assets/fx/${f}.png`)); }   // Kenney particle pack (CC0)
+  preload() {
+    FX_FILES.forEach(f => this.load.image('k_' + f, `assets/fx/${f}.png`));   // Kenney particle pack (CC0)
+    // robots rendered in 3D with Blender (add ?classic to the address to see the old hand-drawn ones)
+    this.b3d = {};
+    if (!/classic/.test(location.search)) Object.keys(BLENDER_BOTS).forEach(type => {
+      this.b3d[type] = true;
+      for (let i = 0; i < BLENDER_BOTS[type]; i++) this.load.image(`b3d_${type}_${i}`, `assets/bots3d/${type}_${i}.png`);
+    });
+  }
 
   create() {
     makeAllTextures(this);
@@ -339,7 +348,7 @@ class GameScene extends Phaser.Scene {
       alive.add(e.id);
       let sp = this.enemySprites.get(e.id);
       if (!sp) { sp = this.add.image(e.x, 0, `bot_${e.type}_0`).setOrigin(0.5, e.air ? 0.5 : 1).setScale(1 / RES).setDepth(5); this.enemySprites.set(e.id, sp); }
-      const fr = `bot_${e.type}_${Math.floor(e.wob * 1.3) % 4}`;
+      const fr = `${this.b3d[e.type] ? 'b3d' : 'bot'}_${e.type}_${Math.floor(e.wob * 1.3) % 4}`;
       if (sp.texture.key !== fr) sp.setTexture(fr);
       const y = enemyY(e);
       sp.setPosition(e.x, y).setFlipX(!baseRight(e.floor)).setAlpha(Math.min(1, e.age * 2.5));

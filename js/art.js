@@ -246,7 +246,7 @@ const GUARD_DRAW = [
   (c, w, h) => {   // tier 2: SWAT trooper with riot shield
     c.fillStyle = lin(c, 0, h - 64, 0, h - 20, [[0, '#3a4058'], [1, '#161a28']]); rr(c, 15, h - 62, 24, 42, 6); c.fill(); ink(c);
     c.fillStyle = '#2a2f44'; rr(c, 17, h - 56, 20, 14, 3); c.fill();
-    c.fillStyle = '#ffd84a'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillText('SWAT', 27, h - 47);
+    c.fillStyle = '#ffd84a'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.6 : 3.6; c.lineTo(27 + Math.cos(a) * r, h - 49 + Math.sin(a) * r); } c.fill();   // star badge (reads the same when mirrored)
     c.fillStyle = lin(c, 16, h - 88, 38, h - 64, [[0, '#4a5070'], [1, '#1a1e2e']]); c.beginPath(); c.arc(27, h - 72, 11, Math.PI, 0); c.fill(); c.fillRect(16, h - 72, 22, 8); ink(c);
     c.fillStyle = lin(c, 24, h - 74, 40, h - 66, [[0, '#9fd8ff'], [1, '#2f6db0']]); rr(c, 25, h - 75, 15, 7, 3); c.fill();
     c.fillStyle = lin(c, 0, h - 48, 0, h, [[0, 'rgba(160,200,255,0.55)'], [1, 'rgba(60,90,140,0.7)']]); rr(c, 32, h - 48, 16, 48, 4); c.fill(); ink(c);
