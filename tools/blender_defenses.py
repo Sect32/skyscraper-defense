@@ -6,10 +6,13 @@ from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
 from PIL import Image
 
-CP = '/home/claude/cp/Cyberpunk Game Kit - Quaternius/'
-SF = '/home/claude/q/scifi/glTF/'
-OUT = '/home/claude/skyscraper-defense/assets/towers3d'
-RAW = '/home/claude/cp/raw'
+# Paths: set QUATERNIUS_DIR to the folder holding the unzipped packs (see tools/README.md)
+Q = os.path.expanduser(os.environ.get('QUATERNIUS_DIR', '~/quaternius'))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CP = os.path.join(Q, 'Cyberpunk Game Kit - Quaternius') + '/'
+SF = os.path.join(Q, 'scifi', 'glTF') + '/'
+OUT = os.path.join(REPO, 'assets', 'towers3d')
+RAW = os.path.join(Q, 'raw_defenses')
 os.makedirs(OUT, exist_ok=True); os.makedirs(RAW, exist_ok=True)
 RX = RY = 440
 

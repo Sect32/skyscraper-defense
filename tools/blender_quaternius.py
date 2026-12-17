@@ -3,8 +3,11 @@
 import bpy, math, os, sys
 from mathutils import Vector
 
-MECH = '/home/claude/q/mech/Animated Mech Pack - March 2021/Blends/{}.blend'
-SCIFI = '/home/claude/q/scifi/glTF/{}.gltf'
+# Paths: set QUATERNIUS_DIR to the folder holding the unzipped packs (see tools/README.md)
+Q = os.path.expanduser(os.environ.get('QUATERNIUS_DIR', '~/quaternius'))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MECH = os.path.join(Q, 'mech', 'Animated Mech Pack - March 2021', 'Blends', '{}.blend')
+SCIFI = os.path.join(Q, 'scifi', 'glTF', '{}.gltf')
 
 def load(name):
     if name.startswith('Enemy_'):
@@ -56,7 +59,7 @@ def add_emissive():
         tex = next((n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and 'BaseColor' in n.image.name), None)
         if not bsdf or not tex: continue
         large = 'Large' in tex.image.name
-        img = bpy.data.images.load(f'/home/claude/q/scifi/Textures/T_Enemies{"_Large" if large else ""}_Emissive.png')
+        img = bpy.data.images.load(f'{Q}/scifi/Textures/T_Enemies{"_Large" if large else ""}_Emissive.png')
         e = nt.nodes.new('ShaderNodeTexImage'); e.image = img
         uv = tex.inputs['Vector'].links[0].from_socket if tex.inputs['Vector'].links else None
         if uv: nt.links.new(uv, e.inputs['Vector'])
@@ -93,7 +96,7 @@ def camera(scn, lo, hi, yaw_deg, pitch=0.18, margin=1.12):
     return cam
 
 if sys.argv[-1] == 'preview':
-    os.makedirs('/home/claude/q/prev', exist_ok=True)
+    os.makedirs(os.path.join(Q, 'prev'), exist_ok=True)
     only = sys.argv[-2].split(',') if len(sys.argv) > 2 and sys.argv[-2] != 'qrender.py' else None
     for name, act in [('George', 'Walk'), ('Leela', 'Walk'), ('Mike', 'Walk'), ('Stan', 'Walk'), ('Enemy_EyeDrone', 'Idle'), ('Enemy_QuadShell', 'Walk'), ('Enemy_Trilobite', 'Walk')]:
         if only and name not in only: continue
@@ -101,7 +104,7 @@ if sys.argv[-1] == 'preview':
         lo, hi = mesh_bounds(scn); setup_render(scn, (220, 220))
         for k, yaw in enumerate([0, 90, 180, 270]):
             camera(scn, lo, hi, yaw)
-            scn.render.filepath = f'/home/claude/q/prev/{name}_{k}.png'
+            scn.render.filepath = os.path.join(Q, 'prev', f'{name}_{k}.png')
             bpy.ops.render.render(write_still=True)
     print('done')
 
@@ -117,7 +120,7 @@ SPRITES = {
 N = 8
 if sys.argv[-1] == 'sprites':
     from PIL import Image
-    out = '/home/claude/skyscraper-defense/assets/bots3d'; tmp = '/home/claude/q/raw'
+    out = os.path.join(REPO, 'assets', 'bots3d'); tmp = os.path.join(Q, 'raw_bots')
     os.makedirs(out, exist_ok=True); os.makedirs(tmp, exist_ok=True)
     only = sys.argv[-2].split(',') if sys.argv[-2] != 'qrender.py' else list(SPRITES)
     sizes = {}
