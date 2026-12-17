@@ -20,11 +20,13 @@ Built for iPhone in portrait. In Safari, tap Share → **Add to Home Screen** to
 - `js/audio.js` – sound effects and music
 - `js/art.js` – all artwork, drawn in code
 - `js/scenes.js` – the screens, camera, touch controls and street life
-- `assets/` – Kenney particle effects, sound effects and jingles; `assets/bots3d/` robot sprites rendered in Blender
-- `tools/blender_quaternius.py` – the Blender script that renders the robot sprites
+- `assets/` – Kenney particle effects, sound effects and jingles; `assets/bots3d/` robot sprites and `assets/towers3d/` defense sprites rendered in Blender
+- `tools/blender_quaternius.py` – Blender script that renders the robot sprites
+- `tools/blender_defenses.py` – Blender script that builds and renders all 18 defense looks (writes `assets/towers3d/towers3d.json` with layout data)
+- Add `?classic` to the address to see the original hand-drawn art
 
 ## Open-source add-ons
 - [Phaser 3](https://phaser.io) (MIT) – game engine
 - [jsfxr](https://github.com/chr15m/jsfxr) (public domain) – retro sound effects for menus and coins
 - [Kenney](https://kenney.nl) (CC0) – Particle Pack, Sci-fi Sounds and Music Jingles
-- [Quaternius](https://quaternius.com) (CC0) – Animated Mech Pack and Sci-Fi Essentials Kit robots, rendered to sprites with [Blender](https://www.blender.org)
+- [Quaternius](https://quaternius.com) (CC0) – Animated Mech Pack, Sci-Fi Essentials Kit and Cyberpunk Game Kit, rendered to sprites with [Blender](https://www.blender.org)

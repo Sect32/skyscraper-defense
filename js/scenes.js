@@ -22,6 +22,14 @@ class GameScene extends Phaser.Scene {
     FX_FILES.forEach(f => this.load.image('k_' + f, `assets/fx/${f}.png`));   // Kenney particle pack (CC0)
     // robots rendered in 3D with Blender (add ?classic to the address to see the old hand-drawn ones)
     this.b3d = {};
+    this.t3d = !/classic/.test(location.search);   // defenses rendered in Blender (assets/towers3d)
+    if (this.t3d) {
+      this.load.json('towers3d', 'assets/towers3d/towers3d.json');
+      TOWER_ORDER.forEach(t => [0, 1, 2].forEach(k => {
+        const parts = ['base0'].concat(t === 'guard' ? ['base1'] : []).concat(['laser', 'rocket', 'railgun'].includes(t) ? ['head'] : []);
+        parts.forEach(p => this.load.image(`t3d_${t}_${k}_${p}`, `assets/towers3d/${t}_${k}_${p}.png`));
+      }));
+    }
     if (!/classic/.test(location.search)) Object.keys(BLENDER_BOTS).forEach(type => {
       this.b3d[type] = true;
       for (let i = 0; i < BLENDER_BOTS[type]; i++) this.load.image(`b3d_${type}_${i}`, `assets/bots3d/${type}_${i}.png`);
@@ -298,6 +306,8 @@ class GameScene extends Phaser.Scene {
 
   // ---------------- defenses ----------------
   buildTower(s) {
+    const M = this.t3d && this.cache.json.get('towers3d');
+    if (M && M[`${s.tower.type}_${s.tower.tier - 1}`]) return this.buildTower3d(s, M[`${s.tower.type}_${s.tower.tier - 1}`]);
     const t = s.tower, k = t.tier - 1, fl = floorLine(s.floor), cy = ceilY(s.floor), sg = faceSign(s.floor);
     const img = (x, y, key, ox, oy, d = 4) => this.add.image(x, y, key).setOrigin(ox, oy).setScale(1 / RES).setDepth(d);
     const o = { type: t.type, tier: t.tier, parts: [], rot: [], orbs: [] };
@@ -325,6 +335,33 @@ class GameScene extends Phaser.Scene {
     o.parts.push(o.glow);
     return o;
   }
+  // defenses rendered in Blender: a base layer, an optional swiveling head, plus muzzle/orb points from towers3d.json
+  buildTower3d(s, m) {
+    const t = s.tower, key = `t3d_${t.type}_${t.tier - 1}`, sg = faceSign(s.floor);
+    const ax = s.x, ay = s.kind === 'floor' ? floorLine(s.floor) + 2 : ceilY(s.floor) - 2;
+    const o = { type: t.type, tier: t.tier, parts: [], rot: [], orbs: [], t3d: true };
+    const base = this.add.image(ax, ay, key + '_base0').setScale(1 / RES).setDepth(4)
+      .setOrigin(sg < 0 ? 1 - m.base.ax : m.base.ax, m.base.ay).setFlipX(sg < 0);
+    o.parts.push(base); o.base = base; o.key = key;
+    if (m.head) {
+      const h = this.add.image(ax + m.head.at[0] * sg, ay + m.head.at[1], key + '_head').setScale(1 / RES).setDepth(4.1).setOrigin(m.head.px, m.head.py);
+      o.parts.push(h); o.rot.push(h); o.headPy = m.head.py;
+    }
+    (m.orbs || []).forEach(([dx, dy]) => {
+      const orb = this.add.image(ax + dx * sg, ay + dy, 'orb').setBlendMode('ADD').setScale((t.tier === 3 ? 1.6 : 1.1) / RES).setDepth(4.2);
+      if (t.tier === 3) orb.setTint(0xb8e0ff);
+      this.tweens.add({ targets: orb, scale: orb.scale * 1.3, duration: 420 + Math.random() * 100, yoyo: true, repeat: -1 });
+      o.parts.push(orb); o.orbs.push(orb);
+    });
+    if (t.type === 'guard' && m.muzzle) {
+      o.muzzle = this.add.image(ax + m.muzzle[0] * sg, ay + m.muzzle[1], 'k_muzzle_02').setOrigin(0.5, 0.85).setScale(0.16)
+        .setRotation(sg > 0 ? Math.PI / 2 : -Math.PI / 2).setTint(t.tier === 3 ? 0x9ff6ff : 0xffe080).setBlendMode('ADD').setDepth(5).setVisible(false);
+      o.parts.push(o.muzzle); o.fixedMuzzle = true;
+    }
+    o.glow = this.add.image(s.x, towerCenter(s).y, 'k_circle_05').setTint(0xffd84a).setBlendMode('ADD').setScale(0.45).setDepth(3.9).setVisible(false);
+    o.parts.push(o.glow);
+    return o;
+  }
   syncTowers() {
     const over = G.buff.overcharge > 0, pulse = 0.5 + Math.sin(G.time * 10) * 0.5;
     G.slots.forEach(s => {
@@ -333,8 +370,11 @@ class GameScene extends Phaser.Scene {
       if (!s.tower) return;
       if (!ts) ts = this.towerSprites[s.id] = this.buildTower(s);
       const t = s.tower;
-      ts.rot.forEach(r => { r.setRotation(t.aim); r.setFlipY(Math.cos(t.aim) < 0); });
-      if (ts.muzzle) {
+      ts.rot.forEach(r => { const flip = Math.cos(t.aim) < 0; r.setRotation(t.aim).setFlipY(flip); if (ts.t3d) r.setOrigin(r.originX, flip ? 1 - ts.headPy : ts.headPy); });
+      if (ts.t3d && t.type === 'guard') {   // guards switch to their firing pose and flash at the gun barrel
+        const fr = ts.key + (t.flash > 0.04 ? '_base1' : '_base0'); if (ts.base.texture.key !== fr) ts.base.setTexture(fr);
+        ts.muzzle.setVisible(t.flash > 0.05);
+      } else if (ts.muzzle) {
         const g = ts.gun;
         ts.muzzle.setVisible(t.flash > 0.05).setRotation(t.aim + Math.PI / 2).setPosition(g.x + Math.cos(t.aim) * ts.gunLen, g.y + Math.sin(t.aim) * ts.gunLen);
       }
@@ -722,12 +762,18 @@ class UIScene extends Phaser.Scene {
     const bg = this.add.image(x, y, 'card').setOrigin(0).setScale(1 / RES);
     const icons = [], ix = x + 30, iy = y + h - 6;
     const ic = (k, dx, dy, ox, oy, s = 0.5) => { const im = this.add.image(ix + dx, iy + dy, k).setOrigin(ox, oy).setScale(s / RES); icons.push(im); return im; };
-    if (type === 'guard') { ic('guard_0', 0, 0, 0.5, 1); ic('gun_0', 2, -21, 0.12, 0.5); }
-    if (type === 'sprinkler') ic('sprinkler_0', 0, -40, 0.5, 0, 0.75);
-    if (type === 'tesla') { ic('tesla_0', 0, 0, 0.5, 1); ic('orb', 0, -39, 0.5, 0.5).setBlendMode('ADD'); }
-    if (type === 'laser') { ic('lmount_0', 0, -42, 0.5, 0, 0.7); ic('lbarrel_0', 0, -27, 0.2, 0.5, 0.7).setRotation(0.4); }
-    if (type === 'rocket') { ic('rbase', 0, 0, 0.5, 1, 0.65); ic('rpod_0', 0, -22, 0.35, 0.5, 0.65).setRotation(-0.5); }
-    if (type === 'railgun') { ic('rmount_0', 0, -42, 0.5, 0, 0.6); ic('rbarrel_0', -6, -28, 0.15, 0.5, 0.5); }
+    const M = this.gs.t3d && this.cache.json.get('towers3d'), m = M && M[`${type}_0`];
+    if (m) {   // rendered defense, scaled to fit the card
+      const key = `t3d_${type}_0`, sc = Math.min(44 / (m.base.h / RES + (m.head ? m.head.h / RES * 0.5 : 0)), 50 / (m.base.w / RES));
+      const cx = x + 30, cy = d.mount === 'floor' ? y + h - 6 : y + 8;
+      ic(key + '_base0', cx - x - 30, cy - iy, m.base.ax, m.base.ay, sc);
+      if (m.head) ic(key + '_head', m.head.at[0] * sc, cy - iy + m.head.at[1] * sc, m.head.px, m.head.py, sc);
+    } else if (type === 'guard') { ic('guard_0', 0, 0, 0.5, 1); ic('gun_0', 2, -21, 0.12, 0.5); }
+    if (!m && type === 'sprinkler') ic('sprinkler_0', 0, -40, 0.5, 0, 0.75);
+    if (!m && type === 'tesla') { ic('tesla_0', 0, 0, 0.5, 1); ic('orb', 0, -39, 0.5, 0.5).setBlendMode('ADD'); }
+    if (!m && type === 'laser') { ic('lmount_0', 0, -42, 0.5, 0, 0.7); ic('lbarrel_0', 0, -27, 0.2, 0.5, 0.7).setRotation(0.4); }
+    if (!m && type === 'rocket') { ic('rbase', 0, 0, 0.5, 1, 0.65); ic('rpod_0', 0, -22, 0.35, 0.5, 0.65).setRotation(-0.5); }
+    if (!m && type === 'railgun') { ic('rmount_0', 0, -42, 0.5, 0, 0.6); ic('rbarrel_0', -6, -28, 0.15, 0.5, 0.5); }
     const tName = mkText(this, x + 60, y + 18, d.short, 16, '#ffffff');
     const tCost = mkText(this, x + 60, y + 38, `🪙 ${d.cost}`, 14, '#ffd84a');
     const tMount = mkText(this, x + w - 10, y + 38, d.mount === 'floor' ? 'floor' : 'ceiling', 10, '#8a92b0', 1, 0.5, false);
