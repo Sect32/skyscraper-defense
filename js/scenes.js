@@ -5,6 +5,7 @@ const DRAWER_H = VIEW_BOT_OPEN - VIEW_BOT;
 const MODAL = ['title', 'gameover', 'win'];
 const BOT_COLOR = { scuttler: 0x6fbf3a, runner: 0xffc61a, drone: 0x4aa3e8, brute: 0xe0552a, boss: 0xc8203e };
 const BLENDER_BOTS = { scuttler: 8, runner: 8, drone: 8, brute: 8, boss: 8 };   // Quaternius models rendered in Blender (assets/bots3d)
+const VIEW_FLOOR = GROUND + 4;   // lowest point the normal view shows (hides the street)
 const LANE_A = GROUND + 72, LANE_B = GROUND + 138, WALK_Y = GROUND + 172;
 
 function mkText(scene, x, y, str, size, color, ox = 0, oy = 0.5, bold = true) {
@@ -73,7 +74,7 @@ class GameScene extends Phaser.Scene {
     // camera
     const cam = this.cameras.main;
     cam.setViewport(0, VIEW_TOP * RES, GW * RES, (VIEW_BOT - VIEW_TOP) * RES);
-    cam.setBounds(0, 0, GW, WORLD_H);
+    cam.setBounds(0, 0, GW, VIEW_FLOOR);
     cam.setZoom(RES);
     cam.setBackgroundColor('#04060f');
     cam.centerOn(GW / 2, ROOF_Y + FH * 0.9);
@@ -115,8 +116,8 @@ class GameScene extends Phaser.Scene {
   // ---------------- camera ----------------
   focusFloor(f, dur = 600) {
     const cam = this.cameras.main;
-    const y = Phaser.Math.Clamp(floorBase(f) - FH * 0.5 + FH * 0.55, 0, WORLD_H);
-    if (this.overview) { this.overview = false; cam.setBounds(0, 0, GW, WORLD_H); cam.zoomTo(RES, dur, 'Sine.easeInOut', true); }
+    const y = Phaser.Math.Clamp(floorBase(f) - FH * 0.5 + FH * 0.55, 0, VIEW_FLOOR);
+    if (this.overview) { this.overview = false; cam.setBounds(0, 0, GW, VIEW_FLOOR); cam.zoomTo(RES, dur, 'Sine.easeInOut', true); }
     if (dur) cam.pan(GW / 2, y, dur, 'Sine.easeInOut', true); else cam.centerOn(GW / 2, y);
   }
   toggleOverview() {
@@ -143,7 +144,7 @@ class GameScene extends Phaser.Scene {
   tap(wp) {
     if (this.overview) {
       this.overview = false;
-      const cam = this.cameras.main; cam.setBounds(0, 0, GW, WORLD_H);
+      const cam = this.cameras.main; cam.setBounds(0, 0, GW, VIEW_FLOOR);
       cam.zoomTo(RES, 400, 'Sine.easeInOut', true); cam.pan(GW / 2, wp.y, 400, 'Sine.easeInOut', true);
       return;
     }
@@ -820,12 +821,7 @@ class UIScene extends Phaser.Scene {
   }
 
   updateDrawer(dt) {
-    if (G.state !== this.lastState) {   // tuck the build menu away when a wave starts; bring it back after
-      if (G.state === 'wave') { G.drawer = false; G.selected = null; }
-      else if (this.lastState === 'wave' || MODAL.includes(G.state)) G.drawer = true;
-      this.lastState = G.state;
-    }
-    if (G.selected) G.drawer = true;
+    G.drawer = true;   // the build menu always stays on screen
     const target = G.drawer ? 1 : 0;
     this.drawerT += (target - this.drawerT) * Math.min(1, dt * 10);
     if (Math.abs(target - this.drawerT) < 0.003) this.drawerT = target;
@@ -882,10 +878,7 @@ class UIScene extends Phaser.Scene {
       this.tInfo1.setText(''); this.tInfo2.setText('');
       this.bUp.show(false); this.bSell.show(false);
       if (G.selected) { const d = TOWERS[G.selected]; this.bDrawer.show(false); this.tHint.setY(1010).setText(`${d.name}\n${d.desc}.\nTap a glowing ${d.mount === 'floor' ? 'floor' : 'ceiling'} spot to build.`); }
-      else {
-        this.bDrawer.show(!title); this.bDrawer.set(G.drawer ? '▼  Hide build menu' : '🛠  Build defenses  ▲');
-        this.tHint.setY(982).setText(G.drawer ? 'Pick a defense, then tap a spot.\nTap a defense you built to upgrade it.' : 'Tap a defense you built to upgrade it.');
-      }
+      else { this.bDrawer.show(false); this.tHint.setY(1010).setText('Pick a defense above, then tap a spot in the building. Tap a defense you built to upgrade it.'); }
     }
 
     // action
