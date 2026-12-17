@@ -112,7 +112,7 @@ function drawFloor(c, f) {
   // back wall
   c.fillStyle = lin(c, 0, top, 0, bot, [[0, '#1c2444'], [1, '#283258']]); c.fillRect(BX0, top, INNER, FH);
   // big windows with the night city outside (it sits lower the higher you climb)
-  const wy0 = top + 26, wy1 = fl - 74, ux0 = STAIR_W + 6, ux1 = INNER - STAIR_W - 6;
+  const wy0 = top + 18, wy1 = fl - 56, ux0 = STAIR_W + 6, ux1 = INNER - STAIR_W - 6;
   const wx0 = Math.min(X(ux0), X(ux1)), wx1 = Math.max(X(ux0), X(ux1));
   c.fillStyle = lin(c, 0, wy0, 0, wy1, [[0, '#0b1132'], [0.7, '#241f4c'], [1, '#3a2650']]); c.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
   const horizon = wy1 + Math.min(70, (f - 1) * 7) - 6;
@@ -217,15 +217,19 @@ function drawFacade(c, w, h) {   // locked floors: dark mirrored glass
   c.fillStyle = lin(c, 0, h - 12, 0, h, [[0, '#3a4672'], [1, '#262f52']]); c.fillRect(0, h - 12, w, 12);
   c.fillStyle = '#3a4672'; c.fillRect(0, 0, w, 6);
 }
-function drawSectionLock(c, w, h) {
-  c.fillStyle = 'rgba(4,5,12,0.86)'; c.fillRect(0, 0, w, h);
-  c.save(); c.beginPath(); c.rect(0, h * 0.42, w, 20); c.clip();
-  for (let x = -24, i = 0; x < w + 24; x += 20, i++) {
-    c.fillStyle = i % 2 ? '#ffd84a' : '#1a1a1a';
-    c.beginPath(); c.moveTo(x, h * 0.42 + 20); c.lineTo(x + 10, h * 0.42); c.lineTo(x + 20, h * 0.42); c.lineTo(x + 10, h * 0.42 + 20); c.fill();
-  }
-  c.restore();
-  c.fillStyle = 'rgba(255,216,74,0.18)'; c.fillRect(0, 0, 2, h);
+function drawSectionLock(c, w, h) {   // see-through: you can watch robots walk through, you just can't build here yet
+  c.fillStyle = 'rgba(8,10,24,0.35)'; c.fillRect(0, 0, w, h);
+  const tape = (y, hh) => {
+    c.save(); c.beginPath(); c.rect(0, y, w, hh); c.clip();
+    for (let x = -24, i = 0; x < w + 24; x += 16, i++) {
+      c.fillStyle = i % 2 ? '#ffd84a' : '#1a1a1a';
+      c.beginPath(); c.moveTo(x, y + hh); c.lineTo(x + 8, y); c.lineTo(x + 16, y); c.lineTo(x + 8, y + hh); c.fill();
+    }
+    c.restore();
+  };
+  tape(10, 11);
+  c.fillStyle = '#ffd84a'; c.fillRect(0, 10, 3, h - 10);   // taped boundary post
+  c.fillStyle = 'rgba(255,216,74,0.12)'; c.fillRect(3, 21, 10, h - 21);
 }
 
 // =============================================================== DEFENSES (face right; flipped on the other side)

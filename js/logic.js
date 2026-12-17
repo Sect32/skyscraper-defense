@@ -7,12 +7,12 @@
 
 const GW = 540, GH = 1080;
 const TOP_FLOOR = 15, WAVES_PER_FLOOR = 3;
-const FH = 240;                            // floor height (world px)
+const FH = 170;                            // floor height (world px)
 const ROOF_Y = 210;
 const GROUND = ROOF_Y + TOP_FLOOR * FH;    // street level (bottom of floor 1)
 const WORLD_H = GROUND + 210;
 const BX0 = 22, BX1 = 518, INNER = BX1 - BX0;
-const STAIR_W = 46, STAIR_H = 84;
+const STAIR_W = 46, STAIR_H = 62;
 const SEC_W = (INNER - 2 * STAIR_W) / 3;
 const SPAWN_U = INNER - 6, GOAL_U = STAIR_W;
 
@@ -37,11 +37,11 @@ const TOWER_ORDER = ['guard', 'sprinkler', 'tesla', 'laser', 'rocket', 'railgun'
 const TIER_DMG = [1, 1.7, 2.8], TIER_RANGE = [1, 1.1, 1.2];
 
 const ENEMIES = {
-  scuttler: { name: 'Scuttler', hp: 30,  speed: 36, reward: 6,   xp: 4,  dmg: 1,  air: false, r: 17 },
-  runner:   { name: 'Runner',   hp: 18,  speed: 70, reward: 5,   xp: 3,  dmg: 1,  air: false, r: 14 },
-  drone:    { name: 'Drone',    hp: 26,  speed: 45, reward: 8,   xp: 5,  dmg: 1,  air: true,  r: 17 },
-  brute:    { name: 'Brute',    hp: 150, speed: 21, reward: 20,  xp: 12, dmg: 3,  air: false, r: 27 },
-  boss:     { name: 'MEGA-BOT', hp: 900, speed: 16, reward: 120, xp: 70, dmg: 10, air: false, r: 44 },
+  scuttler: { name: 'Scuttler', hp: 30,  speed: 36, reward: 6,   xp: 4,  dmg: 1,  air: false, r: 20 },
+  runner:   { name: 'Runner',   hp: 18,  speed: 70, reward: 5,   xp: 3,  dmg: 1,  air: false, r: 24 },
+  drone:    { name: 'Drone',    hp: 26,  speed: 45, reward: 8,   xp: 5,  dmg: 1,  air: true,  r: 21 },
+  brute:    { name: 'Brute',    hp: 150, speed: 21, reward: 20,  xp: 12, dmg: 3,  air: false, r: 40 },
+  boss:     { name: 'MEGA-BOT', hp: 900, speed: 16, reward: 120, xp: 70, dmg: 10, air: false, r: 62 },
 };
 
 const POWERUPS = {
@@ -52,7 +52,7 @@ const POWERUPS = {
   repair:     { name: 'REPAIR',     icon: '❤️', color: 0xff6b8a, w: 10, desc: '+5 lives' },
 };
 
-function hpMul(floor, wave) { const f = floor - 1; return 1 + 0.4 * f + 0.15 * f * f + 0.1 * (wave - 1); }
+function hpMul(floor, wave) { const f = floor - 1; return 1 + 0.4 * f + 0.16 * f * f + 0.1 * (wave - 1); }
 function rand(seed) { const x = Math.sin(seed * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
 function pickType(floor, wave, r) {
@@ -184,7 +184,7 @@ function startWave() {
 }
 
 function towerCenter(s) { return s.kind === 'floor' ? { x: s.x, y: floorLine(s.floor) - 34 } : { x: s.x, y: ceilY(s.floor) + 28 }; }
-function enemyY(e) { return e.air ? floorLine(e.floor) - 122 + Math.sin(e.wob * 0.5) * 7 : floorLine(e.floor) + stairOff(e.u); }
+function enemyY(e) { return e.air ? floorLine(e.floor) - 92 + Math.sin(e.wob * 0.5) * 7 : floorLine(e.floor) + stairOff(e.u); }
 function enemyCenter(e) { const y = enemyY(e); return { x: e.x, y: e.air ? y : y - e.r * 1.05 }; }
 
 let nextId = 1;

@@ -1,9 +1,10 @@
 // ===================== PHASER SCENES =====================
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-const VIEW_TOP = 80, VIEW_BOT = 820;  // the building view sits between the HUD and the control panel
+const VIEW_TOP = 80, VIEW_BOT = 820, VIEW_BOT_OPEN = 946;  // building view sits between the HUD and the controls; it grows when the build menu tucks away
+const DRAWER_H = VIEW_BOT_OPEN - VIEW_BOT;
 const MODAL = ['title', 'gameover', 'win'];
 const BOT_COLOR = { scuttler: 0x6fbf3a, runner: 0xffc61a, drone: 0x4aa3e8, brute: 0xe0552a, boss: 0xc8203e };
-const BLENDER_BOTS = { scuttler: 4 };   // robot type -> number of rendered walk frames in assets/bots3d
+const BLENDER_BOTS = { scuttler: 8, runner: 8, drone: 8, brute: 8, boss: 8 };   // Quaternius models rendered in Blender (assets/bots3d)
 const LANE_A = GROUND + 72, LANE_B = GROUND + 138, WALK_Y = GROUND + 172;
 
 function mkText(scene, x, y, str, size, color, ox = 0, oy = 0.5, bold = true) {
@@ -46,8 +47,8 @@ class GameScene extends Phaser.Scene {
       this.lockLabels.push(mkText(this, GW / 2, top + FH / 2, `🔒  FLOOR ${f}`, 22, '#8a92b8', 0.5, 0.5).setDepth(9).setShadow(0, 2, '#000', 6, true, true));
     }
     this.secLocks = [1, 2].map(i => ({
-      img: this.add.image(0, 0, 'seclock').setOrigin(0).setScale(1 / RES).setDepth(8),
-      label: mkText(this, 0, 0, `⚠\nClear wave ${i}\nto open`, 14, '#ffd84a', 0.5, 0.5).setDepth(9).setLineSpacing(2),
+      img: this.add.image(0, 0, 'seclock').setOrigin(0).setScale(1 / RES).setDepth(3.5),
+      label: mkText(this, 0, 0, `🔒 Opens after wave ${i}`, 10, '#ffd84a', 0.5, 0.5).setDepth(3.55).setBackgroundColor('#0b0f24cc').setPadding(5, 2, 5, 2),
     }));
     this.upSign = mkText(this, 0, 0, '', 11, '#ff8a8a', 0.5, 0.5).setDepth(9).setBackgroundColor('#0b0f24').setPadding(5, 2, 5, 2);
 
@@ -81,7 +82,7 @@ class GameScene extends Phaser.Scene {
 
     // touch: drag to scroll, tap to build / inspect / grab power-ups
     this.input.on('pointerdown', p => {
-      if (p.y < VIEW_TOP * RES || p.y > VIEW_BOT * RES) { this.drag = null; return; }
+      if (p.y < VIEW_TOP * RES || p.y > (G.viewBot || VIEW_BOT) * RES) { this.drag = null; return; }
       cam.panEffect.reset();
       this.drag = { y: p.y, sy: cam.scrollY, moved: 0 };
     });
@@ -211,7 +212,7 @@ class GameScene extends Phaser.Scene {
       const i = k + 1, xa = fx(f, secU(i)), xb = fx(f, secU(i + 1));
       const vis = i >= open && !MODAL.includes(G.state);
       L.img.setPosition(Math.min(xa, xb) + 2, top + 10).setVisible(vis).setAlpha(1);
-      L.label.setPosition((xa + xb) / 2, top + FH * 0.42).setVisible(vis).setAlpha(1);
+      L.label.setPosition((xa + xb) / 2 + 2, top + 40).setVisible(vis).setAlpha(1);
     });
     const up = G.state === 'climb';
     this.upSign.setPosition(fx(f, INNER - STAIR_W / 2), top + 24).setVisible(G.state !== 'title' && f < TOP_FLOOR)
@@ -348,7 +349,7 @@ class GameScene extends Phaser.Scene {
       alive.add(e.id);
       let sp = this.enemySprites.get(e.id);
       if (!sp) { sp = this.add.image(e.x, 0, `bot_${e.type}_0`).setOrigin(0.5, e.air ? 0.5 : 1).setScale(1 / RES).setDepth(5); this.enemySprites.set(e.id, sp); }
-      const fr = `${this.b3d[e.type] ? 'b3d' : 'bot'}_${e.type}_${Math.floor(e.wob * 1.3) % 4}`;
+      const fr = this.b3d[e.type] ? `b3d_${e.type}_${Math.floor(e.wob * 1.25) % BLENDER_BOTS[e.type]}` : `bot_${e.type}_${Math.floor(e.wob * 1.3) % 4}`;
       if (sp.texture.key !== fr) sp.setTexture(fr);
       const y = enemyY(e);
       sp.setPosition(e.x, y).setFlipX(!baseRight(e.floor)).setAlpha(Math.min(1, e.age * 2.5));
@@ -502,6 +503,8 @@ class GameScene extends Phaser.Scene {
 
   update(time, delta) {
     const dt = Math.min(0.05, delta / 1000);
+    const vb = Math.round(G.viewBot || VIEW_BOT);
+    if (vb !== this.vb) { this.vb = vb; this.cameras.main.setViewport(0, VIEW_TOP * RES, GW * RES, (vb - VIEW_TOP) * RES); }
     for (let i = 0; i < G.speed; i++) tick(dt);
     this.handleEvents();
     this.refreshLocks();
@@ -633,7 +636,8 @@ class UIScene extends Phaser.Scene {
     const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth((opt.depth || 20) + 2);
     const r = Math.min(16, h / 3);
     const b = {
-      g, t, z, enabled: true, visible: true, bg: opt.bg || 0xffd84a, fg: opt.fg || '#1a1a2e', label,
+      g, t, z, enabled: true, visible: true, bg: opt.bg || 0xffd84a, fg: opt.fg || '#1a1a2e', label, y,
+      moveTo(ny) { if (ny === this.y) return; this.y = ny; y = ny; t.setY(ny + h / 2); z.setY(ny); this.draw(); },
       draw() {   // glossy button: shadow, body, top shine, bottom shade
         g.clear(); if (!this.visible) return;
         const col = this.enabled ? this.bg : 0x262b42;
@@ -686,9 +690,8 @@ class UIScene extends Phaser.Scene {
     this.alertDown = this.btn(160, VIEW_BOT - 40, 220, 30, '', () => this.gs.focusFloor(this.alertDownFloor), { bg: 0xd63e55, fg: '#ffffff', size: 13 });
 
     // ---- panel ----
-    const pg = this.add.graphics();
-    pg.fillGradientStyle(0x161b36, 0x161b36, 0x0a0d1e, 0x0a0d1e, 1); pg.fillRect(0, VIEW_BOT, GW, GH - VIEW_BOT);
-    pg.fillStyle(0xffd84a, 0.5); pg.fillRect(0, VIEW_BOT, GW, 2);
+    this.panelG = this.add.graphics();
+    G.drawer = true; G.viewBot = VIEW_BOT; this.drawerT = 1; this.lastState = G.state;
     this.cards = TOWER_ORDER.map((type, i) => this.makeCard(type, 8 + (i % 3) * 176, VIEW_BOT + 10 + Math.floor(i / 3) * 60, 170, 54));
     // info box
     this.infoG = this.add.graphics();
@@ -700,6 +703,7 @@ class UIScene extends Phaser.Scene {
     this.tHint = mkText(this, 135, 1010, '', 13, '#aab2cf', 0.5, 0.5, false).setWordWrapWidth(236);
     this.bUp = this.btn(16, 1003, 238, 34, '', () => G.inspect && upgradeTower(G.inspect), { size: 14 });
     this.bSell = this.btn(16, 1041, 238, 24, '', () => G.inspect && sellTower(G.inspect), { size: 12, bg: 0x6a2d3e, fg: '#ffffff' });
+    this.bDrawer = this.btn(16, 1016, 238, 46, '', () => { G.drawer = !G.drawer; Sound.play('click'); }, { size: 15, bg: 0x3d5bd9, fg: '#ffffff' });
     // action + fast forward
     this.bAction = this.btn(270, 950, 172, 120, '', () => this.onAction(), { size: 20 });
     this.bSpeed = this.btn(450, 950, 82, 120, '', cycleSpeed, { size: 20, bg: 0x2a3466, fg: '#ffffff' });
@@ -734,7 +738,9 @@ class UIScene extends Phaser.Scene {
       Sound.init(); Sound.play('click');
       G.selected = G.selected === type ? null : type; G.inspect = null;
     });
-    return { type, bg, icons, tName, tCost, tMount, tLock, key: '' };
+    const objs = [bg, tName, tCost, tMount, tLock, z].concat(icons);
+    objs.forEach(o => { o.baseY = o.y; });
+    return { type, bg, icons, tName, tCost, tMount, tLock, z, objs, key: '' };
   }
 
   updateCard(c) {
@@ -813,8 +819,32 @@ class UIScene extends Phaser.Scene {
     }
   }
 
+  updateDrawer(dt) {
+    if (G.state !== this.lastState) {   // tuck the build menu away when a wave starts; bring it back after
+      if (G.state === 'wave') { G.drawer = false; G.selected = null; }
+      else if (this.lastState === 'wave' || MODAL.includes(G.state)) G.drawer = true;
+      this.lastState = G.state;
+    }
+    if (G.selected) G.drawer = true;
+    const target = G.drawer ? 1 : 0;
+    this.drawerT += (target - this.drawerT) * Math.min(1, dt * 10);
+    if (Math.abs(target - this.drawerT) < 0.003) this.drawerT = target;
+    const off = (1 - this.drawerT) * DRAWER_H;
+    G.viewBot = VIEW_BOT + off;
+    this.cards.forEach(c => {
+      c.objs.forEach(o => { o.y = o.baseY + off; if (o !== c.z && !c.icons.includes(o)) o.alpha = this.drawerT; });
+      c.z.input.enabled = this.drawerT > 0.9;
+      c.icons.forEach(o => o.setAlpha(this.drawerT * (G.credits >= TOWERS[c.type].cost ? 1 : 0.45)));
+    });
+    const pg = this.panelG; pg.clear();
+    pg.fillGradientStyle(0x161b36, 0x161b36, 0x0a0d1e, 0x0a0d1e, 1); pg.fillRect(0, G.viewBot, GW, GH - G.viewBot);
+    pg.fillStyle(0xffd84a, 0.5); pg.fillRect(0, G.viewBot, GW, 2);
+    this.alertDown.moveTo(G.viewBot - 40);
+  }
+
   update(time, delta) {
     const dt = delta / 1000, title = G.state === 'title';
+    this.updateDrawer(dt);
     this.tFloor.setText(title ? '' : `FLOOR ${G.floor}`);
     this.tWave.setText(title ? '' : G.state === 'climb' ? 'Floor secured!' : `Wave ${G.wave} of ${WAVES_PER_FLOOR}`);
     this.tLives.setText(title ? '' : `❤️ ${G.lives}`);
@@ -847,12 +877,15 @@ class UIScene extends Phaser.Scene {
       this.bUp.show(true);
       if (uc === null) this.bUp.set('MAX TIER ★★★', false); else this.bUp.set(`→ ${d.tiers[k + 1]}  🪙 ${uc}`, G.credits >= uc);
       this.bSell.show(true); this.bSell.set(`Sell  +${sellValue(s)}`);
-      this.tHint.setText('');
+      this.tHint.setText(''); this.bDrawer.show(false);
     } else {
       this.tInfo1.setText(''); this.tInfo2.setText('');
       this.bUp.show(false); this.bSell.show(false);
-      if (G.selected) { const d = TOWERS[G.selected]; this.tHint.setText(`${d.name}\n${d.desc}.\nTap a glowing ${d.mount === 'floor' ? 'floor' : 'ceiling'} spot to build.`); }
-      else this.tHint.setText('Pick a defense above, then tap a spot in the building. Tap a defense you built to upgrade it.');
+      if (G.selected) { const d = TOWERS[G.selected]; this.bDrawer.show(false); this.tHint.setY(1010).setText(`${d.name}\n${d.desc}.\nTap a glowing ${d.mount === 'floor' ? 'floor' : 'ceiling'} spot to build.`); }
+      else {
+        this.bDrawer.show(!title); this.bDrawer.set(G.drawer ? '▼  Hide build menu' : '🛠  Build defenses  ▲');
+        this.tHint.setY(982).setText(G.drawer ? 'Pick a defense, then tap a spot.\nTap a defense you built to upgrade it.' : 'Tap a defense you built to upgrade it.');
+      }
     }
 
     // action

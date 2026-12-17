@@ -20,9 +20,11 @@ Built for iPhone in portrait. In Safari, tap Share → **Add to Home Screen** to
 - `js/audio.js` – sound effects and music
 - `js/art.js` – all artwork, drawn in code
 - `js/scenes.js` – the screens, camera, touch controls and street life
-- `assets/` – Kenney particle effects, sound effects and jingles
+- `assets/` – Kenney particle effects, sound effects and jingles; `assets/bots3d/` robot sprites rendered in Blender
+- `tools/blender_quaternius.py` – the Blender script that renders the robot sprites
 
 ## Open-source add-ons
 - [Phaser 3](https://phaser.io) (MIT) – game engine
 - [jsfxr](https://github.com/chr15m/jsfxr) (public domain) – retro sound effects for menus and coins
 - [Kenney](https://kenney.nl) (CC0) – Particle Pack, Sci-fi Sounds and Music Jingles
+- [Quaternius](https://quaternius.com) (CC0) – Animated Mech Pack and Sci-Fi Essentials Kit robots, rendered to sprites with [Blender](https://www.blender.org)
