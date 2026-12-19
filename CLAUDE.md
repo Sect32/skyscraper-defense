@@ -19,6 +19,7 @@ Portrait iPhone tower-defense web game. Live at https://sect32.github.io/skyscra
   - The canvas is 1080x2160: a logical 540x1080 layout times RES=2.
 - `assets/bots3d/`: 5 robot types x 8 walk frames, rendered in Blender from Quaternius models.
 - `assets/towers3d/`: 18 defense looks plus `towers3d.json`, which gives anchors and head pivots. Laser, rocket and railgun have a separate head that rotates to aim. The guard has a firing frame.
+- `assets/rooms/`: 3 painted floor backgrounds (lobby, office, server) from ChatGPT images, one per floor via `ROOM_FOR_FLOOR` in `js/art.js`; even floors are mirrored. Art style rules are in `art/ART_BRIEF.md`; new art goes in `art/incoming/`. `?classic` uses the old drawn rooms.
 - `assets/fx`, `assets/sfx`, `assets/music` hold Kenney CC0 assets.
 - `tools/` contains the Blender render scripts and the balance simulator (see `tools/README.md`).
 - `?classic` in the URL switches back to the old hand-drawn art.

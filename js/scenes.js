@@ -30,6 +30,7 @@ class GameScene extends Phaser.Scene {
         parts.forEach(p => this.load.image(`t3d_${t}_${k}_${p}`, `assets/towers3d/${t}_${k}_${p}.png`));
       }));
     }
+    if (!/classic/.test(location.search)) ['lobby', 'office', 'server'].forEach(k => this.load.image('room_' + k, `assets/rooms/room_${k}.jpg`));   // painted room backgrounds
     if (!/classic/.test(location.search)) Object.keys(BLENDER_BOTS).forEach(type => {
       this.b3d[type] = true;
       for (let i = 0; i < BLENDER_BOTS[type]; i++) this.load.image(`b3d_${type}_${i}`, `assets/bots3d/${type}_${i}.png`);
@@ -38,6 +39,7 @@ class GameScene extends Phaser.Scene {
 
   create() {
     makeAllTextures(this);
+    ['lobby', 'office', 'server'].forEach(k => { if (this.textures.exists('room_' + k)) ROOMS[k] = this.textures.get('room_' + k).getSourceImage(); });
     const CH = 400;
     for (let y = 0; y < WORLD_H; y += CH) {
       const h = Math.min(CH, WORLD_H - y);

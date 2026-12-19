@@ -20,6 +20,7 @@ Built for iPhone in portrait. In Safari, tap Share → **Add to Home Screen** to
 - `js/audio.js` – sound effects and music
 - `js/art.js` – all artwork, drawn in code
 - `js/scenes.js` – the screens, camera, touch controls and street life
+- `assets/rooms/` – painted room backgrounds (lobby, office, server room) made with ChatGPT image generation; full-size originals are in `art/source/`
 - `assets/` – Kenney particle effects, sound effects and jingles; `assets/bots3d/` robot sprites and `assets/towers3d/` defense sprites rendered in Blender
 - `tools/blender_quaternius.py` – Blender script that renders the robot sprites
 - `tools/blender_defenses.py` – Blender script that builds and renders all 18 defense looks (writes `assets/towers3d/towers3d.json` with layout data)

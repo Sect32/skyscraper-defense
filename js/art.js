@@ -106,9 +106,22 @@ function drawRoof(c) {
 }
 
 // a floor seen in cross-section. Your base stairwell is at u=0..STAIR_W, the robots' stairwell at the far end.
+// painted room backgrounds (assets/rooms, made outside Blender). Filled in by GameScene.create; empty with ?classic.
+const ROOMS = {};
+const ROOM_FOR_FLOOR = ['lobby', 'office', 'server', 'office', 'office', 'server', 'server', 'office', 'office', 'server', 'office', 'server', 'server', 'office', 'lobby'];
 function drawFloor(c, f) {
   const top = floorBase(f) - FH, bot = floorBase(f), fl = bot - 10, R = baseRight(f);
   const X = u => fx(f, u), x0 = Math.min(X(0), X(INNER)), lobby = f === 1;
+  const room = ROOMS[ROOM_FOR_FLOOR[f - 1]];
+  if (room) {   // painted background: wall, ceiling, props and floor in one picture; only the stairwells are drawn on top
+    c.save();
+    if (f % 2 === 0) { c.translate(BX0 + INNER, top); c.scale(-1, 1); c.drawImage(room, 0, 0, INNER, FH); }
+    else c.drawImage(room, BX0, top, INNER, FH);
+    c.restore();
+    drawStairwell(c, f, 0, false);
+    drawStairwell(c, f, INNER - STAIR_W, true);
+    return;
+  }
   // back wall
   c.fillStyle = lin(c, 0, top, 0, bot, [[0, '#1c2444'], [1, '#283258']]); c.fillRect(BX0, top, INNER, FH);
   // big windows with the night city outside (it sits lower the higher you climb)
